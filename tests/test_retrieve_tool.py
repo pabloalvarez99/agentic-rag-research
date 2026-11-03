@@ -20,6 +20,7 @@ from agentic_rag.tools import (
     PRODUCTION_RAG_URL_ENV,
     Document,
     FakeRetrievalBackend,
+    HttpProductionRagClient,
     HttpRetrievalBackend,
     Passage,
     RetrievalBackend,
@@ -72,12 +73,23 @@ def test_both_backends_satisfy_the_retrieval_boundary() -> None:
     assert isinstance(HttpRetrievalBackend("http://retrieval.invalid"), RetrievalBackend)
 
 
+def test_milestone_client_name_keeps_the_existing_http_backend_compatible() -> None:
+    assert HttpProductionRagClient is HttpRetrievalBackend
+
+
 # --- the fake backend -------------------------------------------------------
 
 
-def test_the_committed_corpus_has_a_handful_of_distinct_passages() -> None:
-    assert 3 <= len(DEFAULT_CORPUS) <= 5
+def test_the_committed_corpus_spans_several_documents_with_distinct_passages() -> None:
+    assert len(DEFAULT_CORPUS) >= 5
     assert len({document.chunk_id for document in DEFAULT_CORPUS}) == len(DEFAULT_CORPUS)
+    assert len({document.source_path for document in DEFAULT_CORPUS}) >= 5
+
+
+def test_every_committed_passage_carries_what_a_citation_needs() -> None:
+    assert all(document.text.strip() for document in DEFAULT_CORPUS)
+    assert all(document.source_path.endswith(".md") for document in DEFAULT_CORPUS)
+    assert all(document.heading_path for document in DEFAULT_CORPUS)
 
 
 def test_an_on_topic_question_returns_the_passage_that_overlaps_it_first() -> None:
@@ -176,6 +188,7 @@ def test_the_http_backend_posts_the_free_providers_to_the_query_route() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
         seen["body"] = json.loads(request.content)
+        seen["request_id"] = request.headers.get("X-Request-ID")
         return httpx.Response(200, json={"answer": "a", "refused": False, "citations": [CITATION]})
 
     with mock_client(handler) as client:
@@ -186,9 +199,11 @@ def test_the_http_backend_posts_the_free_providers_to_the_query_route() -> None:
     assert seen["body"] == {
         "question": "hybrid retrieval",
         "mode": "hybrid",
+        "rerank": "off",
         "llm": "fake",
         "embedder": "fake",
     }
+    assert seen["request_id"] == backend.request_id
     assert [passage.chunk_id for passage in passages] == ["remote-1"]
     assert passages[0].heading_path == "Retrieval > Hybrid search"
 

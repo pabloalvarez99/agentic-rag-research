@@ -20,6 +20,7 @@ from agentic_rag.agent import (
     run_research,
 )
 from agentic_rag.agent.synthesizer import SNIPPET_CHARS
+from agentic_rag.notes import note_from_passage
 from agentic_rag.tools import (
     DEFAULT_CORPUS,
     Document,
@@ -157,7 +158,10 @@ def test_the_score_exactly_at_the_threshold_is_sufficient() -> None:
         rank=1,
     )
 
-    verdict = critique("hybrid retrieval", [passage])
+    note = note_from_passage(passage, position=1)
+    assert note is not None
+
+    verdict = critique("hybrid retrieval", [note])
 
     assert verdict.score == SUFFICIENT_SCORE
     assert verdict.sufficient
@@ -172,7 +176,10 @@ def test_one_point_below_the_threshold_is_not() -> None:
         rank=1,
     )
 
-    verdict = critique("hybrid retrieval", [passage])
+    note = note_from_passage(passage, position=1)
+    assert note is not None
+
+    verdict = critique("hybrid retrieval", [note])
 
     assert verdict.score == SUFFICIENT_SCORE - 1
     assert not verdict.sufficient

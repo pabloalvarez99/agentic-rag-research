@@ -413,7 +413,7 @@ def test_a_finished_run_refuses_every_kind_of_record() -> None:
     with pytest.raises(RunAlreadyFinished):
         state.record_synthesis(Synthesis(report="a second report"))
     with pytest.raises(RunAlreadyFinished):
-        state.record_critique(critique(state.question, state.evidence))
+        state.record_critique(critique(state.question, state.notes))
 
 
 def test_a_run_the_state_refused_to_extend_is_unchanged_by_the_attempt() -> None:

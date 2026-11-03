@@ -31,9 +31,46 @@ THIN = "How does chunking work?"
 MARKER = re.compile(r"\[(\d+)\]")
 
 
+HEADING_STATED = "Why use citations in RAG?"
+"""A question whose subject the corpus states in headings and not in the prose beneath.
+
+It is here because a scoring change that read claims and ignored their headings turned
+this run into a refusal while it held three passages about citations — and every golden
+still passed, because none of them asks a question of this shape.
+"""
+
+
 @pytest.fixture
 def tool() -> RetrieveTool:
     return RetrieveTool(FakeRetrievalBackend())
+
+
+def test_heading_context_keeps_topic_words_that_live_above_the_prose(tool: RetrieveTool) -> None:
+    state = run_research(HEADING_STATED, tool=tool)
+
+    assert state.status is ResearchStatus.DONE
+    assert state.notes
+    assert any("citation" in " ".join(sorted(note.terms)) for note in state.notes)
+    assert any(event.event == "note_added" for event in state.trace)
+
+
+def test_trace_events_carry_stable_offsets_not_wall_clock(tool: RetrieveTool) -> None:
+    state = run_research(ANSWERABLE, tool=tool)
+
+    assert [event.offset for event in state.trace] == list(range(len(state.trace)))
+    dumped = [event.model_dump(mode="json") for event in state.trace]
+    assert all("timestamp" not in event and "ts" not in event for event in dumped)
+    assert all("offset" in event for event in dumped)
+
+
+def test_a_listener_sees_events_in_order_as_they_are_recorded(tool: RetrieveTool) -> None:
+    seen: list[str] = []
+
+    state = run_research(ANSWERABLE, tool=tool, listener=lambda event: seen.append(event.event))
+
+    assert seen == [event.event for event in state.trace]
+    assert seen[0] == "plan_created"
+    assert seen[-1] == "stop"
 
 
 def markers(report: str) -> list[int]:
@@ -180,6 +217,65 @@ def test_every_run_ends_with_a_stop_event_and_a_terminal_status(
     assert [event.event for event in state.trace].count("stop") == 1
 
 
+def test_multi_hop_second_retrieve_is_justified_by_prior_critique(tool: RetrieveTool) -> None:
+    """Note/critique after retrieve-1 must justify retrieve-2 in the event sequence.
+
+    The multi-hop shape after a miss: hop-1 spends a step and returns nothing useful,
+    critique records the gap (and any note_added from hop-1), then hop-2 runs only
+    because that critique still left work — never because the loop blindly retries.
+    """
+    question = (
+        "Which vendor supplied the Reykjavik diesel generators, and then how does "
+        "reciprocal rank fusion combine two rankings into one?"
+    )
+    state = run_research(question, tool=tool, max_steps=4)
+
+    assert state.status is ResearchStatus.DONE
+    assert state.steps_taken == 2
+    events = [event.event for event in state.trace]
+    assert events[0] == "plan_created"
+
+    retrieve_idxs = [
+        index
+        for index, event in enumerate(state.trace)
+        if event.event == "tool_call" and event.payload.get("tool") == "retrieve"
+    ]
+    critique_idxs = [index for index, event in enumerate(state.trace) if event.event == "critique"]
+    assert len(retrieve_idxs) == 2
+    assert len(critique_idxs) >= 2
+
+    first_retrieve, second_retrieve = retrieve_idxs
+    first_critique = next(index for index in critique_idxs if index > first_retrieve)
+    assert first_critique < second_retrieve, "critique after hop-1 must precede hop-2"
+
+    first_verdict = state.trace[first_critique].payload
+    assert first_verdict["sufficient"] is False
+    # Trace stores gap *details* as strings; hop-2 must rest on hop-1 notes or those gaps.
+    notes_before_second = [
+        event
+        for event in state.trace[:second_retrieve]
+        if event.event == "note_added"
+    ]
+    gaps = first_verdict.get("gaps") or []
+    assert notes_before_second or gaps, "hop-2 must rest on hop-1 notes or critique gaps"
+    if gaps:
+        joined = " ".join(str(gap) for gap in gaps).casefold()
+        assert any(
+            marker in joined
+            for marker in (
+                "no passage was retrieved",
+                "no grounded claim mentions",
+                "thin",
+                "nothing has been retrieved",
+            )
+        ), f"critique gaps do not justify hop-2: {gaps!r}"
+
+    # After hop-2, a later critique may clear sufficiency — sequence stays ordered.
+    later_critiques = [index for index in critique_idxs if index > second_retrieve]
+    assert later_critiques
+    assert state.trace[-1].event == "stop"
+
+
 def test_the_trace_records_every_stage_in_order(tool: RetrieveTool) -> None:
     state = run_research(ANSWERABLE, tool=tool)
 
@@ -187,18 +283,48 @@ def test_the_trace_records_every_stage_in_order(tool: RetrieveTool) -> None:
         "plan_created",
         "tool_call",
         "tool_result",
+        *["note_added"] * len(state.notes),
         "critique",
+        "tool_call",
+        "tool_result",
         "synthesize",
         "stop",
     ]
-    call, result, verdict = state.trace[1], state.trace[2], state.trace[3]
+    call, result = state.trace[1], state.trace[2]
     assert call.payload["tool"] == "retrieve"
     assert result.payload["backend"] == "fake"
     assert result.payload["evidence_ids"] == list(state.evidence_ids)
-    assert verdict.payload["score"] == verdict.payload["note_count"] + (
+
+    added = [event for event in state.trace if event.event == "note_added"]
+    assert [event.payload["id"] for event in added] == list(state.note_ids)
+    assert [event.payload["citation"] for event in added] == list(state.evidence_ids)
+    assert all(event.payload["grounded"] is True for event in added)
+
+    verdict = state.trace[3 + len(state.notes)]
+    assert verdict.event == "critique"
+    assert verdict.payload["score"] == verdict.payload["relevant_note_count"] + (
         verdict.payload["keyword_overlap"]
     )
+    assert verdict.payload["note_count"] == len(state.notes)
+    assert verdict.payload["grounded_note_count"] == len(state.grounded_notes)
     assert verdict.payload["sufficient"] is True
+    assert verdict.payload["requested_tool"] == "search_notes"
+    notes_call, notes_result = state.trace[4 + len(state.notes)], state.trace[5 + len(state.notes)]
+    assert notes_call.payload["tool"] == "search_notes"
+    assert notes_result.payload["backend"] == "in_process"
+    assert notes_result.payload["inspected"] == len(state.notes)
+    assert notes_result.payload["note_ids"]
+
+
+def test_note_search_is_optional_and_stays_inside_the_step_budget(tool: RetrieveTool) -> None:
+    with_notes = run_research(ANSWERABLE, tool=tool, max_steps=4)
+    without_notes = run_research(ANSWERABLE, tool=tool, notes_tool=None, max_steps=4)
+    no_room = run_research(ANSWERABLE, tool=tool, max_steps=1)
+
+    assert any(event.payload.get("tool") == "search_notes" for event in with_notes.trace)
+    assert all(event.payload.get("tool") != "search_notes" for event in without_notes.trace)
+    assert all(event.payload.get("tool") != "search_notes" for event in no_room.trace)
+    assert with_notes.steps_taken <= with_notes.max_steps
 
 
 def test_the_trace_carries_no_wall_clock_field(tool: RetrieveTool) -> None:
