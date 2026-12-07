@@ -35,7 +35,8 @@ server-rendered research UI are live ([docs/SHIP.md](docs/SHIP.md)). The optiona
 retriever can call a running production-rag instance, but the default path contacts
 nothing and reads no API key.
 
-**Try it without cloning: <https://pax-agentic-rag.vercel.app>.** Fixture retriever only —
+**The hosted demo is offline since November 2026** (the Vercel project behind
+`pax-agentic-rag.vercel.app` is paused); the same page runs locally, see below. Fixture retriever only —
 **control demo, zero quality claim.** Stream steps live, refuse an off-corpus question,
 and download the stored trace. 10-minute script: [docs/CASESTUDY.md](docs/CASESTUDY.md).
 Locally the same page is <http://127.0.0.1:8010/>.
@@ -63,7 +64,7 @@ Locally the same page is <http://127.0.0.1:8010/>.
 | Tagged release | **LIVE** | [v1.0.0 notes](docs/releases/v1.0.0.md) · prior [v0.3.0](docs/releases/v0.3.0.md) |
 | UI captures of the three outcomes | **LIVE** | [committed PNGs](#what-that-looks-like-before-you-run-it) rebuilt by `scripts/capture_ui.py` |
 | `GET /metrics` Prometheus exposition | **LIVE** | `process_up`, `requests_total`, `research_total`, `research_steps_used_total` |
-| Hosted free-path demo | **LIVE** | [pax-agentic-rag.vercel.app](https://pax-agentic-rag.vercel.app) — fixture only |
+| Hosted free-path demo | **OFFLINE** | `pax-agentic-rag.vercel.app` is paused since November 2026. The same page runs locally at `http://127.0.0.1:8010/`. |
 
 Start with the [architecture](docs/architecture.md), read the one-page
 [ship truth](docs/SHIP.md), or use the [case study](docs/CASESTUDY.md) as the
