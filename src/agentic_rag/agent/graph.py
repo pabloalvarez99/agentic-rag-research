@@ -10,7 +10,8 @@ Two independent bounds guarantee termination, and both are load-bearing:
 * **Per-tool max_calls** (retrieve, search_notes, lexicon). Exhaustion is a typed
   stop (``tool_budget_spent``), never a hang.
 
-Only ``critique`` can end the loop on success.
+Only ``critique`` can end the loop on success, and a tool that raised ends it
+early as ``degraded`` (see :func:`retrieve_node`).
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from agentic_rag.agent.state import (
     default_max_tool_calls,
 )
 from agentic_rag.agent.synthesizer import synthesize
+from agentic_rag.tools.base import ToolError
 from agentic_rag.tools.lexicon import LexiconRequest, LexiconTool
 from agentic_rag.tools.retrieve import (
     DEFAULT_TOP_K,
@@ -51,12 +53,17 @@ def decide_outcome(
     has_evidence: bool,
     budget_spent: bool,
     tool_budget_spent: bool = False,
+    tool_failed: bool = False,
 ) -> tuple[ResearchStatus, StopReason]:
     """Return the terminal status and the reason for it.
 
     Written as a pure function of booleans because the order of these tests *is*
     the policy. Reading top to bottom:
 
+    * A tool that failed ended the run, whatever the evidence or the budget
+      would have made of it. It is first because it is the proximate cause: a
+      run that died on a dead backend and reported ``budget_exhausted`` would
+      send an operator to read the wrong graph.
     * Sufficient evidence answers, whatever the budget did.
     * A run that retrieved nothing refuses, even if it had steps left.
     * A run that hit a per-tool max_calls ceiling reports ``tool_budget_spent``.
@@ -64,6 +71,8 @@ def decide_outcome(
       global step budget reports ``budget_spent``.
     * Otherwise thin evidence with steps left is ``insufficient_evidence``.
     """
+    if tool_failed:
+        return ResearchStatus.DEGRADED, "tool_failed"
     if sufficient:
         return ResearchStatus.DONE, "evidence_sufficient"
     if not has_evidence:
@@ -80,14 +89,38 @@ def plan_node(state: ResearchState) -> None:
     state.record_plan(plan_question(state.question))
 
 
-def retrieve_node(state: ResearchState, tool: RetrieveTool, sub_question: str, top_k: int) -> None:
-    """Spend one step retrieving for ``sub_question``, absorb it, and note what it says."""
+def retrieve_node(state: ResearchState, tool: RetrieveTool, sub_question: str, top_k: int) -> bool:
+    """Spend one step retrieving for ``sub_question`` and absorb what comes back.
+
+    ``ToolError`` is the one exception a tool is documented to raise, and the one
+    the loop treats as an outcome rather than a defect: it is recorded as a
+    failed step and the caller is told to stop. It is caught without being read —
+    :mod:`agentic_rag.agent.failures` explains why the loop never touches the
+    exception object. Anything else propagates, because an exception the tool
+    contract does not name is a bug, and a bug reported as ``degraded`` is a bug
+    nobody goes looking for.
+
+    Args:
+        state: The run to spend the step on.
+        tool: The tool to call.
+        sub_question: What to retrieve for.
+        top_k: Passages this step may return.
+
+    Returns:
+        Whether the tool produced a result. ``False`` means the step was recorded
+        as a failure and the run must stop.
+    """
     request = RetrieveRequest(question=sub_question, top_k=top_k)
     state.record_tool_call(tool.name, request)
-    result = tool.run(request)
+    try:
+        result = tool.run(request)
+    except ToolError:
+        state.record_tool_failure(tool.name, request)
+        return False
     state.record_retrieval(request, result)
     for passage in result.passages:
         state.record_note_from_passage(passage)
+    return True
 
 
 def critique_node(state: ResearchState) -> Critique:
@@ -122,10 +155,12 @@ def finish_node(
     tool_budget_spent: bool = False,
 ) -> None:
     """Compose the report the outcome calls for and close the run."""
+    failure = state.last_tool_failure
     status, reason = decide_outcome(
         sufficient=sufficient,
         has_evidence=state.has_evidence,
         budget_spent=state.budget_spent,
+        tool_failed=failure is not None,
         tool_budget_spent=tool_budget_spent,
     )
     state.record_synthesis(
@@ -135,6 +170,7 @@ def finish_node(
             gaps=state.gaps,
             partial=status is ResearchStatus.BUDGET_EXHAUSTED,
             refused=status is ResearchStatus.REFUSED,
+            failure=failure,
         )
     )
     state.finish(status, reason)
@@ -193,7 +229,8 @@ def run_research(
             continue
         requested.add(folded)
 
-        retrieve_node(state, retriever, sub_question, top_k)
+        if not retrieve_node(state, retriever, sub_question, top_k):
+            break
         verdict = critique_node(state)
 
         if (
