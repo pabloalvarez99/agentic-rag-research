@@ -1,4 +1,4 @@
-# Ship notes — v0.1.0
+# Ship notes
 
 **Status: public-ready free path.** A reviewer can clone this repository and run the
 bounded research loop through the UI, API, CLI, or evaluation harness without a credential,
@@ -9,33 +9,22 @@ This is the short operational truth. The [README](../README.md) is the hiring-fa
 [architecture.md](architecture.md) explains trade-offs, and the
 [release notes](releases/v0.1.0.md) state the evidence boundary.
 
-## Try it free, hosted
+## Hosted copy
 
-<https://pax-agentic-rag.vercel.app> — the same page, deployed on Vercel with no
-configuration to supply. Submit a question and read the report, citations, terminal
-status, steps used, request id, and trace.
-
-The deployment sets **no `PRODUCTION_RAG_URL`**, so every hosted run uses the fixture
-retriever: a deterministic in-process backend over the committed Markdown corpus. It is a
-demonstration of the agent's contract — planning, budget accounting, citation resolution,
-refusal, trace — and is **not evidence about retrieval or answer quality**. Asking for
-`retriever: "http"` there returns `capability_missing` rather than silently falling back.
-
-Vercel runs it as a serverless function, so the first request after an idle period pays a
-cold start and the counters `GET /metrics` reports are per-instance and reset with it.
-They are useful as a shape check, not as a traffic record.
+Paused since November 2026. The same page runs locally, below. It sets no
+`PRODUCTION_RAG_URL`, so every run uses the fixture retriever.
 
 ## Try it free, locally
 
-Requires Python 3.12+. On macOS/Linux replace `.venv/Scripts` with `.venv/bin`.
+Requires Python 3.12+. On Windows replace `.venv/bin` with `.venv/Scripts`.
 
 ```bash
 git clone https://github.com/pabloalvarez99/agentic-rag-research
 cd agentic-rag-research
 python -m venv .venv
-.venv/Scripts/pip install -e ".[dev]"
-.venv/Scripts/pytest -q
-.venv/Scripts/uvicorn agentic_rag.main:app --port 8010
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest -q
+.venv/bin/uvicorn agentic_rag.main:app --port 8010
 ```
 
 Open <http://127.0.0.1:8010/>. The form is pinned to the fake retriever. Its result shows
@@ -69,7 +58,7 @@ files instead of overwriting them.
 The CLI remains a script-friendly path:
 
 ```bash
-.venv/Scripts/python -m agentic_rag.research \
+.venv/bin/python -m agentic_rag.research \
   --question "Why use reciprocal rank fusion?" --retriever fake
 ```
 
@@ -92,7 +81,7 @@ The CLI remains a script-friendly path:
 | Committed UI captures | **LIVE** | three PNGs in `docs/assets`; `scripts/capture_ui.py`, byte-identical on re-run |
 | Trace export, API and browser | **LIVE** | `POST /v1/research/trace` and the result page's download button; the file is the same events as `trace` in the research response |
 | `GET /metrics` | **LIVE** | Prometheus text: `process_up`, `requests_total{method,path,status}`, `research_total{status}`, `research_steps_used_total` |
-| Hosted free-path demo | **LIVE** | <https://pax-agentic-rag.vercel.app>; `main.py` + `vercel.json`; fixture retriever only |
+| Hosted free-path demo | **OFFLINE** | paused since November 2026; runs locally |
 
 ## What CI proves on the release commit
 
