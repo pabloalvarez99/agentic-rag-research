@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-This repository is pre-release. Security fixes are applied to the latest commit on `main`;
-there is no supported release line yet.
+Security fixes are applied to the latest commit on `main`. Older tags get no backports.
 
 ## Report a vulnerability
 
-Use GitHub's private vulnerability reporting from the repository's **Security** tab. Do not
-open a public issue for a suspected vulnerability, leaked credential, or exploit details.
+If the repository's **Security** tab offers "Report a vulnerability", use it. If it does not,
+open an issue that only says you have a security report, with no details, and a private
+channel will be arranged. Do not put exploit details or leaked credentials in a public issue.
 Include the affected commit, a minimal reproduction, impact, and any suggested mitigation.
 Do not include a real credential or personal data in the report.
 
