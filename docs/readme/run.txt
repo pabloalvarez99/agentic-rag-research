@@ -1,0 +1,14 @@
+$ python -m agentic_rag.research --question 'Why use reciprocal rank fusion?' --retriever fake | jq -c '{status, stop: .trace[-1].payload.reason, steps: .steps_used, cited: [.citations[].chunk_id]}'
+{"status":"done","stop":"evidence_sufficient","steps":1,"cited":["hybrid-retrieval-1","hybrid-retrieval-2"]}
+
+$ python -m agentic_rag.research --question 'What were the quarterly revenues in Patagonia?' --retriever fake | jq -c '{status, stop: .trace[-1].payload.reason, steps: .steps_used, cited: [.citations[].chunk_id]}'
+{"status":"refused","stop":"no_evidence","steps":2,"cited":[]}
+
+$ python -m agentic_rag.research --question 'Why use reciprocal rank fusion?' --retriever fake | jq -r .report | head -6
+Question: Why use reciprocal rank fusion?
+
+Findings, each one a retrieved passage:
+
+- Hybrid retrieval runs a dense vector search and a sparse keyword search over the same corpus and fuses the two rankings with reciprocal rank fusion, so a query that only one of them understands still returns evidence. [1]
+- Reciprocal rank fusion scores a document by the sum of `1 / (k + rank)` across the rankings it appears in, with k around sixty. [2]
+

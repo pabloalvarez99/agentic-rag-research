@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 150" width="900" height="150" role="img" aria-label="agentic-rag-research: A research agent that plans, retrieves, cites, and stops on a budget">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dbe9f6"/><stop offset=".6" stop-color="#f6e3d3"/><stop offset="1" stop-color="#ffc9a3"/></linearGradient><clipPath id="c"><rect width="900" height="150" rx="12"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="900" height="150" fill="url(#s)"/>
+<circle cx="790" cy="122" r="44" fill="#f29a3a"/>
+<rect y="122" width="900" height="28" fill="#cfe0ee"/>
+<g stroke="#f29a3a" stroke-width="2" stroke-linecap="round"><path d="M756 130h68M768 137h44M779 144h22"/></g></g>
+<text x="32" y="66" font-family="ui-monospace,SFMono-Regular,'JetBrains Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="34" font-weight="700" fill="#0a2033">agentic-rag-research</text>
+<text x="32" y="98" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#2b445a">A research agent that plans, retrieves, cites, and stops on a budget</text>
+</svg>
