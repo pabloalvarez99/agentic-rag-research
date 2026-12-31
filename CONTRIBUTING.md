@@ -3,7 +3,7 @@
 This is a portfolio repository, public so the engineering can be read and run. Bug reports,
 correctness fixes, and documentation corrections are welcome. Before proposing a capability,
 read [docs/architecture.md](docs/architecture.md): the loop and runtime surfaces are live,
-while evaluation and release work are assigned to later milestones.
+and [docs/SHIP.md](docs/SHIP.md) lists what is deliberately not there.
 
 Everything below runs on deterministic local providers. No credential, no billed call, no
 signup.
@@ -19,13 +19,14 @@ signup.
 git clone https://github.com/pabloalvarez99/agentic-rag-research
 cd agentic-rag-research
 python -m venv .venv
-.venv/Scripts/pip install -e ".[dev]"   # macOS or Linux: .venv/bin/pip
-.venv/Scripts/uvicorn agentic_rag.main:app --port 8010
-curl -s http://127.0.0.1:8010/health
+. .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+uvicorn agentic_rag.main:app --port 8010
+curl -s http://127.0.0.1:8010/health     # from a second terminal
 ```
 
 ```json
-{"status": "ok", "service": "agentic-rag-research", "version": "0.1.0"}
+{"status": "ok", "service": "agentic-rag-research", "version": "1.0.0"}
 ```
 
 The interactive API document is at <http://127.0.0.1:8010/docs>. Nothing in this path reads
@@ -41,10 +42,9 @@ mypy --strict
 pytest -q
 ```
 
-The required CI design runs them on Python 3.12 with provider variables empty, then invokes
-the CLI and `/health`. Until that workflow is merged and green on the exact commit, do not
-claim the repository's CI gate is shipped. A new default-path test must pass with no key and
-no network; live-service integration stays opt-in.
+CI runs them on Python 3.12 with provider variables empty, then invokes the CLI and the HTTP
+path. A new default-path test must pass with no key and no network; live-service integration
+stays opt-in.
 
 ## No secrets, ever
 
