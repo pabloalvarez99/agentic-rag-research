@@ -1,6 +1,6 @@
 # Architecture — a bounded research loop behind three runtime surfaces
 
-Status: **v0.1.0 / M6 LIVE on `main`**. `plan`, `retrieve`, `critique`, the bounded loop,
+Status: **v1.0.0 on `main`**. `plan`, `retrieve`, `critique`, the bounded loop,
 stop rule, refusal path, cited report, and deterministic trace are reachable as a
 library, through `POST /v1/research`, and through a JSON-only CLI. The default
 backend is an in-process fake over committed Markdown. An HTTP adapter for a running

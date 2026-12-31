@@ -123,10 +123,10 @@ The golden scorecard reports steps used, stop-reason distribution, citation pres
 adapter tests stay gated on `RUN_P1_INTEGRATION=1` + `PRODUCTION_RAG_URL` pointing at a
 local free stack; CI keeps them skipped and never points at a production-rag Vercel host.
 
-### 10-minute hosted DEMO (v0.3)
+### 10-minute DEMO (v0.3)
 
-Host: <https://pax-agentic-rag.vercel.app> — fixture retriever only; **control demo, zero
-quality claim**. Project remains **`pax-agentic-rag`** (no second Vercel project).
+Run the app locally (`uvicorn agentic_rag.main:app --port 8010`); the hosted copy is paused
+since November 2026. Fixture retriever only: **control demo, zero quality claim**.
 
 1. Open `/` (or `/docs`). Confirm honesty copy: free / deterministic, no API key.
 2. **Refused run.** Ask something off-corpus, e.g. `What were the quarterly revenues in
@@ -147,29 +147,29 @@ quality claim**. Project remains **`pax-agentic-rag`** (no second Vercel project
 
 ```bash
 # answerable (fixture path)
-curl -sS -X POST https://pax-agentic-rag.vercel.app/v1/research \
+curl -sS -X POST http://127.0.0.1:8010/v1/research \
   -H "content-type: application/json" \
   -H "x-request-id: demo-done" \
   -d "{\"question\":\"Why do bounded research agents need explicit stop reasons?\",\"max_steps\":4,\"retriever\":\"fake\"}"
 
 # download full run (compare input)
-curl -sS -OJ https://pax-agentic-rag.vercel.app/v1/runs/demo-done/run.json
+curl -sS -OJ http://127.0.0.1:8010/v1/runs/demo-done/run.json
 
 # refused
-curl -sS -X POST https://pax-agentic-rag.vercel.app/v1/research \
+curl -sS -X POST http://127.0.0.1:8010/v1/research \
   -H "content-type: application/json" \
   -H "x-request-id: demo-refused" \
   -d "{\"question\":\"What were the quarterly revenues in Patagonia?\",\"max_steps\":3,\"retriever\":\"fake\"}"
 
-curl -sS -OJ https://pax-agentic-rag.vercel.app/v1/runs/demo-refused/run.json
+curl -sS -OJ http://127.0.0.1:8010/v1/runs/demo-refused/run.json
 
 # compare payloads (not ids)
-curl -sS -X POST https://pax-agentic-rag.vercel.app/v1/runs/compare \
+curl -sS -X POST http://127.0.0.1:8010/v1/runs/compare \
   -H "content-type: application/json" \
   -d "{\"left\":$(cat run-demo-done.json),\"right\":$(cat run-demo-refused.json)}"
 
 # stream (SSE)
-curl -sSN "https://pax-agentic-rag.vercel.app/v1/research/stream?question=Why%20use%20citations%20in%20RAG%3F&max_steps=4&retriever=fake"
+curl -sSN "http://127.0.0.1:8010/v1/research/stream?question=Why%20use%20citations%20in%20RAG%3F&max_steps=4&retriever=fake"
 ```
 
 Honesty bound: serverless instances do not share the in-memory run store; fetch or
@@ -235,7 +235,7 @@ claim that three tools make an agent platform. v1.0 ships the lab, not the SaaS.
 
 ### 15-minute DEMO (v1.0)
 
-Host remains **only** <https://pax-agentic-rag.vercel.app> / project `pax-agentic-rag`.
+Same local app, <http://127.0.0.1:8010>.
 
 1. Health + honesty copy on `/`.
 2. Refuse off-corpus (Patagonia / Antarctic chess). Download `run.json`.

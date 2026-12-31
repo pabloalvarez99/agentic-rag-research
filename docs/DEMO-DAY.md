@@ -1,7 +1,6 @@
-# DEMO-DAY — 15 minutes on pax-agentic-rag (v1.0)
+# DEMO-DAY — 15 minutes on the local app (v1.0)
 
-**Host only:** https://pax-agentic-rag.vercel.app  
-**Project only:** `pax-agentic-rag` (never promote the sibling Vercel project)  
+**Host:** http://127.0.0.1:8010 (`uvicorn agentic_rag.main:app --port 8010`). The hosted copy is paused since November 2026.  
 **Claim:** control / mechanism demo, fixture retriever, **$0**, no live-web research.
 
 | Min | Beat |
@@ -17,7 +16,7 @@
 ## curl cheat sheet
 
 ```bash
-BASE=https://pax-agentic-rag.vercel.app
+BASE=http://127.0.0.1:8010
 curl -sS "$BASE/health"
 curl -sS -X POST "$BASE/v1/research" -H "content-type: application/json" \
   -H "x-request-id: demo-refused" \
